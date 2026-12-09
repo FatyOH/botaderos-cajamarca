@@ -24,7 +24,7 @@ RUTA = sys.argv[1] if len(sys.argv) > 1 else \
     r"C:\Users\sthef\Downloads\ING_RESIDUOS\IA-RESIDUOS\Script\Inventario_Cajamarca_original.xlsx"
 SALIDA = os.path.join("data", "botaderos_oefa.geojson")
 DEPARTAMENTO = "Cajamarca"      # pon None para no filtrar
-ZONA_POR_DEFECTO = 17
+ZONA_POR_DEFECTO = 17           # solo si la columna ZONA viene vacía en alguna fila
 
 
 def num(s):
@@ -47,8 +47,8 @@ for zona, sub in df.groupby("ZONA"):
     tr = Transformer.from_crs(f"EPSG:{32700 + int(zona)}", "EPSG:4326", always_xy=True)
     lon, lat = tr.transform(sub["ESTE"].to_numpy(), sub["NORTE"].to_numpy())
     for (_, r), x, y in zip(sub.iterrows(), lon, lat):
-        props = {"cod": str(r.get("COD_RRSS", "")), "dist": str(r.get("DISTRITO", "")),
-                 "prov": str(r.get("PROVINCIA", ""))}
+        lim = lambda v: "" if pd.isna(v) else str(v).strip()      # evita que aparezca "nan" en la web
+        props = {"cod": lim(r.get("COD_RRSS")), "dist": lim(r.get("DISTRITO")), "prov": lim(r.get("PROVINCIA"))}
         a = pd.to_numeric(str(r.get("AREA_HA", "")).replace(",", "."), errors="coerce")
         if pd.notna(a):
             props["area_ha"] = round(float(a), 3)

@@ -14,8 +14,8 @@ import ee
 
 PROJECT_ID = "botaderos-cajamarca"
 DRIVE_FOLDER = "GEE_Cajamarca_Edificaciones"
-CONFIANZA_MIN = 0.70      # 0.70 = valor habitual; se sube a 0.75 para menos falsos positivos
-NX, NY = 4, 5             # celdas (columnas x filas). Si una tarea falla por tiempo, aumenta
+CONFIANZA_MIN = 0.70      # 0.70 = valor habitual; sube a 0.75 para menos falsos positivos
+NX, NY = 4, 5             # celdas (columnas x filas). Si una tarea falla por tiempo, aumenta (p. ej. 6 x 8)
 
 ee.Initialize(project=PROJECT_ID)
 

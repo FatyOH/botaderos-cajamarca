@@ -5,7 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>IA para la detección de riesgo de botaderos informales · Cajamarca</title>
   <meta name="description" content="Modelamiento espacial del riesgo de botaderos informales en Cajamarca con Sentinel-2, Landsat y Random Forest.">
+  <script>(function(){try{var q=new URLSearchParams(location.search).get("tema")||localStorage.getItem("tema");document.documentElement.dataset.tema=["petal","piscina","noche"].indexOf(q)>-1?q:"petal"}catch(e){document.documentElement.dataset.tema="petal"}})()</script>
   <link rel="icon" href="assets/img/logo.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Poppins:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="assets/css/style.css">
 </head>
@@ -13,13 +16,28 @@
 
 <header class="topbar">
   <div class="brand">
-    <!-- Logo del equipo: si no existe assets/img/logo-equipo.png se usa logo.svg -->
-    <img id="logo-equipo" src="assets/img/logo-equipo.png" alt="Logo del equipo"
-         onerror="this.onerror=null;this.src='assets/img/logo.svg'">
-    <span class="brand-name">Análisis<br>Satelital</span>
+    <!-- Logo del equipo: si subes assets/img/logo-equipo.png reemplaza a este logo -->
+    <span id="logo-slot"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Logo carita de Soploncito">
+<circle cx="60" cy="62" r="54" fill="var(--bot-body)" stroke="var(--bot-linea)" stroke-width="4.5"/>
+<path d="M60 40 L60 29" stroke="var(--bot-linea)" stroke-width="3.5" stroke-linecap="round"/>
+<path d="M60 30C60 22 51 20 47 23C48 29 54 32 60 30Z" fill="var(--bot-hoja)" stroke="var(--bot-linea)" stroke-width="3" stroke-linejoin="round"/>
+<path d="M60 30C60 22 69 20 73 23C72 29 66 32 60 30Z" fill="var(--bot-hoja)" stroke="var(--bot-linea)" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="22" cy="70" r="9" fill="var(--bot-acento)" stroke="var(--bot-linea)" stroke-width="3.5"/><circle cx="98" cy="70" r="9" fill="var(--bot-acento)" stroke="var(--bot-linea)" stroke-width="3.5"/>
+<rect x="26" y="40" width="68" height="50" rx="25" fill="var(--bot-pantalla)" stroke="var(--bot-linea)" stroke-width="3.5"/>
+<circle cx="47" cy="63" r="8" fill="var(--bot-ojo)"/><circle cx="73" cy="63" r="8" fill="var(--bot-ojo)"/>
+<circle cx="48.5" cy="64.5" r="3.8" fill="var(--bot-pupila)"/><circle cx="74.5" cy="64.5" r="3.8" fill="var(--bot-pupila)"/>
+<ellipse cx="37" cy="77" rx="5" ry="3" fill="var(--bot-rubor)" opacity=".85"/><ellipse cx="83" cy="77" rx="5" ry="3" fill="var(--bot-rubor)" opacity=".85"/>
+<path d="M53 76 Q60 83 67 76" fill="none" stroke="var(--bot-ojo)" stroke-width="3.2" stroke-linecap="round"/>
+</svg></span>
+    <span class="brand-name">Soploncito<small>Análisis satelital</small></span>
   </div>
   <h1>IA para la Detección y Modelamiento Espacial de <span class="g">Riesgo</span><br>
       de <span class="g">Botaderos Informales</span> en el departamento de Cajamarca</h1>
+  <div class="temas" role="group" aria-label="Tema de color">
+    <button type="button" class="tema" data-tema="petal" title="Petal (rosa y café)" aria-label="Tema Petal" style="--a:#F4C9D6;--b:#3E2723"></button>
+    <button type="button" class="tema" data-tema="piscina" title="Piscina (verde y azul)" aria-label="Tema Piscina" style="--a:#B4BD62;--b:#0D3243"></button>
+    <button type="button" class="tema" data-tema="noche" title="Noche (azul oscuro)" aria-label="Tema Noche" style="--a:#16c47a;--b:#060f1f"></button>
+  </div>
   <div class="aliados">
     <!-- Logos opcionales: si el archivo no existe, se ocultan solos -->
     <img src="assets/img/logo-uni.png" alt="UNI" onerror="this.remove()">
@@ -58,6 +76,9 @@
         </div>
       </div>
       <div id="oefa-cerca" class="oefa-cerca" hidden></div>
+      <div id="verificar" class="verificar" hidden></div>
+      <button id="btn-csv" type="button" class="btn-sec" hidden></button>
+      <p id="fecha-datos" class="nota"></p>
     </section>
 
     <section class="card" id="card-expo" hidden>
@@ -69,7 +90,8 @@
           <div class="expo-det" id="expo-det">Distancia a la edificación más cercana.</div>
         </div>
       </div>
-      <div class="escala"><span><i class="sw alto"></i>≤ 20 m</span><span><i class="sw medio"></i>≤ 100 m</span><span><i class="sw bajo"></i>≤ 200 m</span></div>
+      <div class="escala"><span><i class="anillo-ic"></i>Anillos en el mapa: 20 · 100 · 200 m</span></div>
+      <p class="nota-ent">≤ 20 m = exposición alta · ≤ 100 m = moderada · ≤ 200 m = baja. Mide <b>distancia a viviendas</b>, no la probabilidad de botadero.</p>
       <div id="prioridad" class="prioridad" hidden>Prioridad de atención: <b id="prio-txt">—</b></div>
     </section>
 
@@ -83,11 +105,11 @@
     <section class="card">
       <h2>📊 Indicadores Espectrales <small>Sentinel-2 · Landsat 8/9</small></h2>
       <div id="indicadores">
-        <div class="ind" data-k="NDVI"><div class="ind-h"><span><b>NDVI</b> <em>Índice de vegetación</em></span><span class="val">—</span></div><div class="barra"><i style="background:#22d36b"></i></div><div class="ind-txt">—</div></div>
-        <div class="ind" data-k="NDBI"><div class="ind-h"><span><b>NDBI</b> <em>Índice de áreas construidas</em></span><span class="val">—</span></div><div class="barra"><i style="background:#e0954f"></i></div><div class="ind-txt">—</div></div>
-        <div class="ind" data-k="SAVI"><div class="ind-h"><span><b>SAVI</b> <em>Vegetación ajustada al suelo</em></span><span class="val">—</span></div><div class="barra"><i style="background:#2ab0ff"></i></div><div class="ind-txt">—</div></div>
-        <div class="ind" data-k="BSI"><div class="ind-h"><span><b>BSI</b> <em>Índice de suelo desnudo</em></span><span class="val">—</span></div><div class="barra"><i style="background:#7c5cff"></i></div><div class="ind-txt">—</div></div>
-        <div class="ind" data-k="LST"><div class="ind-h"><span><b>LST</b> <em>Temperatura superficial</em></span><span class="val">—</span></div><div class="barra"><i style="background:#ff4b55"></i></div><div class="ind-txt">—</div></div>
+        <div class="ind" data-k="NDVI"><div class="ind-h"><span><b>NDVI</b> <em>Índice de vegetación</em></span><span class="val">—</span></div><div class="barra"><i></i></div><div class="ind-txt">—</div></div>
+        <div class="ind" data-k="NDBI"><div class="ind-h"><span><b>NDBI</b> <em>Índice de áreas construidas</em></span><span class="val">—</span></div><div class="barra"><i></i></div><div class="ind-txt">—</div></div>
+        <div class="ind" data-k="SAVI"><div class="ind-h"><span><b>SAVI</b> <em>Vegetación ajustada al suelo</em></span><span class="val">—</span></div><div class="barra"><i></i></div><div class="ind-txt">—</div></div>
+        <div class="ind" data-k="BSI"><div class="ind-h"><span><b>BSI</b> <em>Índice de suelo desnudo</em></span><span class="val">—</span></div><div class="barra"><i></i></div><div class="ind-txt">—</div></div>
+        <div class="ind" data-k="LST"><div class="ind-h"><span><b>LST</b> <em>Temperatura superficial</em></span><span class="val">—</span></div><div class="barra"><i></i></div><div class="ind-txt">—</div></div>
       </div>
       <p id="nota-datos" class="nota"></p>
     </section>
@@ -101,10 +123,13 @@
       <summary>ℹ️ Acerca del modelo y sus límites</summary>
       <ul>
         <li><b>Modelo:</b> Random Forest (200 árboles) entrenado con 170 botaderos del inventario OEFA y 1 019 pseudo-ausencias.</li>
-        <li><b>Validación (30 % de prueba):</b> ROC-AUC 0,87 · Recall 0,67 · Precisión 0,52.</li>
-        <li><b>Datos:</b> composición mediana de temporadas secas (may–sep) 2025–2026, remuestreada a ≈110 m para la web.</li>
+        <li><b>Validación cruzada espacial</b> (5 bloques geográficos de ≈50 km, celda de ≈<span class="celda-m">25</span> m): ROC-AUC 0,86 · Recall 0,48 · Precisión 0,71, con corte de probabilidad de 0,5. Es un experimento de una sola corrida con 170 botaderos; las diferencias pequeñas entre variantes del modelo no son concluyentes.</li>
+        <li><b>Datos:</b> composición mediana de temporadas secas (may–sep) 2025–2026, promediada en celdas de ≈<span class="celda-m">25</span> m para la web (los datos no se actualizan en tiempo real; ver la fecha de las imágenes en el panel de resultado).</li>
         <li><b>Exposición a viviendas:</b> distancia al centroide de la edificación más cercana (Google Open Buildings V3, 2023, ≥ 70 % de confianza). Los umbrales de 20 / 100 / 200 m son un <u>criterio propuesto por el equipo</u>, no una norma. Para infraestructura formal de residuos, las guías del MINAM piden ≥ 1 km a poblaciones; estar a más de 200 m de una vivienda <u>no</u> implica cumplir esa distancia.</li>
-        <li><b>Interpretación:</b> el porcentaje es la probabilidad estimada por el modelo, no una confirmación en campo. Con precisión de 0,52, cerca de la mitad de las alertas altas pueden ser falsos positivos; debe verificarse con inspección o imagen de alta resolución.</li>
+        <li><b>Qué significa "riesgo bajo":</b> baja similitud con los botaderos con que aprendió el modelo, no ausencia de botadero. Con un recall de ≈0,48 se le escapan más de la mitad de los botaderos registrados.</li>
+        <li><b>Vegetación:</b> el modelo usa solo 5 indicadores espectrales por celda (NDVI, NDBI, BSI, SAVI, LST), sin contexto del entorno. El NDVI actúa casi como interruptor: con vegetación densa (≈0,45 o más) el riesgo cae; con vegetación escasa o moderada sube. Por eso zonas con vegetación moderada pueden salir en riesgo medio o alto aunque no haya botadero.</li>
+        <li><b>Resolución:</b> cada celda promedia píxeles de 10 m en ≈<span class="celda-m">25</span> m. Una celda más grande diluye a los botaderos pequeños: en las pruebas del equipo, pasar de celdas de 110 m a 25 m casi duplicó el recall (≈0,24 → ≈0,48 en validación espacial).</li>
+        <li><b>Interpretación:</b> el porcentaje es la probabilidad estimada por el modelo, no una confirmación en campo. Con una precisión de ≈0,71, cerca de 3 de cada 10 alertas altas pueden ser falsos positivos; debe verificarse con inspección o imagen de alta resolución.</li>
       </ul>
     </details>
   </aside>
@@ -114,12 +139,15 @@
     <div class="mapa-titulo">🛰️ Mapa Satelital · Cajamarca</div>
     <div class="leyenda">
       <b>Leyenda</b>
-      <div><i class="sw alto"></i> Riesgo alto</div>
+      <div class="sub">Resultado del modelo (celda y pin)</div>
+      <div><i class="sw alto"></i> Riesgo alto de botadero</div>
       <div><i class="sw medio"></i> Riesgo moderado</div>
       <div><i class="sw bajo"></i> Riesgo bajo</div>
+      <div class="peq"><i class="sw celda"></i> Celda analizada (≈<span class="celda-m">25</span> × <span class="celda-m">25</span> m): toma el color del resultado.</div>
+      <div class="sub">Distancia a viviendas</div>
+      <div class="peq"><i class="sw anillo"></i> Anillos de 20, 100 y 200 m alrededor del punto. Siempre iguales: no dependen del riesgo.</div>
+      <div class="sub">Registros</div>
       <div><i class="sw oefa"></i> Botadero registrado (OEFA)</div>
-      <div class="peq">Anillos: 20 m (rojo), 100 m (ámbar), 200 m (verde) para la exposición a viviendas.</div>
-      <div class="peq">El recuadro marca el píxel analizado (≈110 × 110 m).</div>
     </div>
   </section>
 </main>
@@ -128,26 +156,46 @@
   Proyecto académico · Ingeniería de Residuos Sólidos · UNI · Botaderos registrados: OEFA · Imágenes base: Esri World Imagery · Índices: Copernicus Sentinel-2 y Landsat 8/9 (USGS) vía Google Earth Engine
 </footer>
 
-<!-- Asistente GeoBot -->
-<div id="bot" class="bot" aria-live="polite">
+<!-- Soploncito, el asistente -->
+<div id="bot" class="bot" data-mood="feliz" aria-live="polite">
   <div id="bot-bubble" class="bot-bubble" hidden>
     <button id="bot-cerrar" class="bot-x" aria-label="Cerrar">×</button>
     <div id="bot-titulo" class="bot-titulo"></div>
     <div id="bot-texto" class="bot-texto"></div>
     <div id="bot-acciones" class="bot-acciones"></div>
   </div>
-  <button id="bot-btn" class="bot-btn" aria-label="Ayuda de GeoBot" title="¿Necesitas ayuda? Haz clic">
-    <svg viewBox="0 0 80 90" width="64" height="72" aria-hidden="true">
-      <line x1="40" y1="6" x2="40" y2="18" stroke="#22d3ee" stroke-width="3" stroke-linecap="round"/>
-      <circle class="ant" cx="40" cy="6" r="4.5" fill="#16c47a"/>
-      <rect x="12" y="18" width="56" height="44" rx="14" fill="#0e2a4d" stroke="#22d3ee" stroke-width="3"/>
-      <rect x="4" y="32" width="8" height="14" rx="3" fill="#22d3ee"/><rect x="68" y="32" width="8" height="14" rx="3" fill="#22d3ee"/>
-      <g class="ojos"><circle cx="30" cy="38" r="6" fill="#e8fbff"/><circle cx="50" cy="38" r="6" fill="#e8fbff"/>
-      <circle cx="31" cy="39" r="2.6" fill="#0b1b33"/><circle cx="51" cy="39" r="2.6" fill="#0b1b33"/></g>
-      <path d="M29 51 Q40 59 51 51" fill="none" stroke="#16c47a" stroke-width="3.5" stroke-linecap="round"/>
-      <rect x="22" y="64" width="36" height="20" rx="8" fill="#0e2a4d" stroke="#22d3ee" stroke-width="3"/>
-      <circle cx="40" cy="74" r="4" fill="#16c47a"/>
-    </svg>
+  <button id="bot-btn" class="bot-btn" aria-label="Ayuda de Soploncito" title="Soploncito: ¿necesitas ayuda? Haz clic">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 140" role="img" aria-label="Soploncito, el robot asistente">
+<ellipse class="sombra" cx="60" cy="133" rx="26" ry="4" fill="var(--bot-sombra)" opacity=".22"/>
+<g class="nube">
+ <g fill="var(--bot-linea)"><circle cx="38" cy="119" r="9.5"/><circle cx="82" cy="119" r="9.5"/><circle cx="60" cy="122" r="11.5"/></g>
+ <g fill="var(--bot-nube)"><circle cx="38" cy="119" r="7.5"/><circle cx="82" cy="119" r="7.5"/><circle cx="60" cy="122" r="9.5"/></g>
+</g>
+<circle cx="21" cy="58" r="9" fill="var(--bot-acento)" stroke="var(--bot-linea)" stroke-width="3"/>
+<circle cx="99" cy="58" r="9" fill="var(--bot-acento)" stroke="var(--bot-linea)" stroke-width="3"/>
+<rect x="12" y="78" width="15" height="26" rx="7.5" transform="rotate(14 19 80)" fill="var(--bot-body)" stroke="var(--bot-linea)" stroke-width="3"/>
+<g class="brazo-der"><rect x="93" y="78" width="15" height="26" rx="7.5" transform="rotate(-14 101 80)" fill="var(--bot-body)" stroke="var(--bot-linea)" stroke-width="3"/></g>
+<g class="ant">
+ <path d="M60 25 L60 13" stroke="var(--bot-linea)" stroke-width="3" stroke-linecap="round" fill="none"/>
+ <path d="M60 14 C60 6 50 3 45 6 C46 13 53 16 60 14Z" fill="var(--bot-hoja)" stroke="var(--bot-linea)" stroke-width="2.5" stroke-linejoin="round"/>
+ <path d="M60 14 C60 6 70 3 75 6 C74 13 67 16 60 14Z" fill="var(--bot-hoja)" stroke="var(--bot-linea)" stroke-width="2.5" stroke-linejoin="round"/>
+</g>
+<rect x="24" y="24" width="72" height="88" rx="34" fill="var(--bot-body)" stroke="var(--bot-linea)" stroke-width="3"/>
+<path d="M33 44 Q35 33 46 30" fill="none" stroke="var(--bot-brillo)" stroke-width="3" stroke-linecap="round" opacity=".6"/>
+<rect x="36" y="40" width="48" height="32" rx="16" fill="var(--bot-pantalla)" stroke="var(--bot-linea)" stroke-width="3"/>
+<g class="m-feliz"><g class="ojos"><circle cx="51" cy="54" r="6" fill="var(--bot-ojo)"/><circle cx="69" cy="54" r="6" fill="var(--bot-ojo)"/><circle cx="52" cy="55" r="3" fill="var(--bot-pupila)"/><circle cx="70" cy="55" r="3" fill="var(--bot-pupila)"/></g><ellipse cx="43" cy="63" rx="4" ry="2.4" fill="var(--bot-rubor)" opacity=".85"/><ellipse cx="77" cy="63" rx="4" ry="2.4" fill="var(--bot-rubor)" opacity=".85"/><path d="M54 62 Q60 68 66 62" fill="none" stroke="var(--bot-ojo)" stroke-width="2.6" stroke-linecap="round"/></g>
+<g class="m-duda"><g class="ojos"><circle cx="51" cy="54" r="6" fill="var(--bot-ojo)"/><circle cx="69" cy="54" r="6" fill="var(--bot-ojo)"/><circle cx="52" cy="55" r="2.6" fill="var(--bot-pupila)"/><circle cx="70" cy="55" r="2.6" fill="var(--bot-pupila)"/></g><path d="M44 45 L56 43.5" stroke="var(--bot-ojo)" stroke-width="2.4" stroke-linecap="round"/><path d="M64 44 L76 46.5" stroke="var(--bot-ojo)" stroke-width="2.4" stroke-linecap="round"/><path d="M53 64 Q56.5 61 60 64 T67 64" fill="none" stroke="var(--bot-ojo)" stroke-width="2.4" stroke-linecap="round"/></g>
+<g class="m-alerta"><g class="ojos"><circle cx="51" cy="54" r="6.6" fill="var(--bot-ojo)"/><circle cx="69" cy="54" r="6.6" fill="var(--bot-ojo)"/><circle cx="52" cy="55" r="3.4" fill="var(--bot-pupila)"/><circle cx="70" cy="55" r="3.4" fill="var(--bot-pupila)"/></g><path d="M43 44 L55 42" stroke="var(--bot-ojo)" stroke-width="2.4" stroke-linecap="round"/><path d="M65 42 L77 44" stroke="var(--bot-ojo)" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="60" cy="64.5" rx="3" ry="3.6" fill="var(--bot-ojo)"/></g>
+<g class="latido" transform="translate(60 88) scale(.6) translate(-60 -82)"><path d="M60 92 C52 86 48 82 48 78 C48 74 51 72 54 72 C57 72 59 74 60 76 C61 74 63 72 66 72 C69 72 72 74 72 78 C72 82 68 86 60 92Z" fill="var(--bot-acento)" stroke="var(--bot-linea)" stroke-width="3.2" stroke-linejoin="round"/></g>
+<path d="M41 73 Q45 96 56 99" fill="none" stroke="var(--bot-linea)" stroke-width="2" stroke-linecap="round"/>
+<path d="M79 73 Q75 95 68 97" fill="none" stroke="var(--bot-linea)" stroke-width="2" stroke-linecap="round"/>
+<g class="silbato">
+ <rect x="50" y="97" width="13" height="6.5" rx="3" fill="var(--bot-silbato)" stroke="var(--bot-linea)" stroke-width="2.2"/>
+ <circle cx="66" cy="100" r="6.5" fill="var(--bot-silbato)" stroke="var(--bot-linea)" stroke-width="2.2"/>
+ <circle cx="66.5" cy="100.5" r="1.8" fill="var(--bot-linea)"/>
+</g>
+<g class="m-alerta"><g class="ondas" fill="none" stroke="var(--bot-linea)" stroke-width="2.2" stroke-linecap="round"><path d="M76 95 Q80.5 100 76 105"/><path d="M81 91 Q88 100 81 109"/></g></g>
+</svg>
   </button>
 </div>
 
