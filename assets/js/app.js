@@ -7,10 +7,13 @@
   const UMBRAL_ALTO = 0.50;   // = umbral por defecto de predict() con que se evaluó el modelo
   const UMBRAL_MEDIO = 0.30;
   const LST_IMPUTADA = 27.0;  // °C, solo si falta LST en el píxel
-  const ZOOM_ANALISIS = 16;
+  const ZOOM_ANALISIS = 17;
+  const ZOOM_NATIVO_MAX = 17;   // último nivel con imágenes Esri en casi todo Cajamarca; más cerca se amplía (evita «Map data not yet available»)
+  const ZOOM_MAX = 19;
   const MARGEN_VECINOS = 0.004;                         // ° (≈440 m): mosaicos vecinos a revisar
   const RADIOS = [200, 100, 20];  // anillos de distancia a viviendas (m); su color NO depende del riesgo
-  const RUTA = { modelo: "data/model_rf.json", meta: "data/meta.json", tiles: "data/tiles/", edif: "data/edif/", oefa: "data/botaderos_oefa.geojson", agua: "data/agua/", vias: "data/vias/" };
+  const RUTA = { modelo: "data/model_rf.json", meta: "data/meta.json", tiles: "data/tiles/", edif: "data/edif/", oefa: "data/botaderos_oefa.geojson", agua: "data/agua/", vias: "data/vias/",
+    lim: { dep: "data/limites/departamentos.geojson", prov: "data/limites/provincias.geojson", dist: "data/limites/distritos.geojson" } };
   const RADIO_ENTORNO = 500;      // m: búsqueda de agua y vías
   const OEFA_COINCIDE_M = 100;    // m: se considera "el mismo" botadero registrado
   const RANGO_BARRA = { NDVI: [0, 1], NDBI: [-0.5, 0.5], SAVI: [0, 1], BSI: [-0.5, 0.5], LST: [10, 45] };
@@ -101,20 +104,20 @@
   }
 
   // ---------------- Mapa ----------------
-  const mapa = L.map("mapa", { zoomControl: true, minZoom: 6 }).setView([-6.5, -78.6], 8);
+  const mapa = L.map("mapa", { zoomControl: true, minZoom: 6, maxZoom: ZOOM_MAX }).setView([-6.5, -78.6], 8);
   const satelite = L.tileLayer(
     "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-    { maxZoom: 18, attribution: "Imágenes © Esri, Maxar, Earthstar Geographics" }).addTo(mapa);
+    { maxZoom: ZOOM_MAX, maxNativeZoom: ZOOM_NATIVO_MAX, attribution: "Imágenes © Esri, Maxar, Earthstar Geographics" }).addTo(mapa);
   const etiquetas = L.tileLayer(
     "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
-    { maxZoom: 18, opacity: 0.9 });
+    { maxZoom: ZOOM_MAX, maxNativeZoom: 17, opacity: 0.9 });
   const ctrlCapas = L.control.layers({ "Satélite": satelite }, { "Nombres de lugares": etiquetas }, { collapsed: true }).addTo(mapa);
   L.control.scale({ imperial: false }).addTo(mapa);
 
   // ---------------- Carga inicial ----------------
   const listo = Promise.all([
-    fetch(RUTA.modelo).then((r) => r.json()),
-    fetch(RUTA.meta).then((r) => r.json()),
+    fetch(RUTA.modelo, { cache: "no-cache" }).then((r) => r.json()),   // siempre revalida: evita mezclar datos viejos y nuevos tras una actualización
+    fetch(RUTA.meta, { cache: "no-cache" }).then((r) => r.json()),
   ]).then(([m, mt]) => {
     modelo = m; meta = mt;
     if (mt.bbox) { const [w, s, e, n] = mt.bbox; bbox = { latMin: s, latMax: n, lonMin: w, lonMax: e }; }
@@ -125,6 +128,7 @@
     document.querySelectorAll(".celda-m").forEach((e) => (e.textContent = celdaM()));
     pintarDatos(mt);
     cargarOefa();
+    cargarLimites();
   }).catch(() => mostrarError("No se pudo cargar el modelo o los datos. Revisa la carpeta data/."));
 
   // ---------------- Random Forest en JS ----------------
@@ -152,8 +156,8 @@
     if (dx < 0 || dy < 0) return null;
     const col = Math.floor(dx / paso), fila = Math.floor(dy / paso);
     if (col >= meta.ncols || fila >= meta.nrows) return null;
-    const tile = await traer(cacheTiles, `${RUTA.tiles}${fila}_${col}.bin`, Uint8Array);
-    if (!tile) return null;
+    const tile = await traer(cacheTiles, `${RUTA.tiles}${fila}_${col}.bin?v=${(meta.datos && meta.datos.generado) || 0}`, Uint8Array);
+    if (!tile) { console.warn(`Sin mosaico ${fila}_${col} (grilla ${meta.res}, ${meta.nrows}x${meta.ncols})`); return null; }
     const px = Math.min(T - 1, Math.floor((dx - col * paso) / meta.res));
     const py = Math.min(T - 1, Math.floor((dy - fila * paso) / meta.res));
     const out = {};
@@ -196,7 +200,7 @@
     $("expo-nivel").textContent = "Esperando análisis"; $("expo-det").textContent = "Distancia a la edificación más cercana.";
     $("prioridad").hidden = true;
   }
-  function mostrarError(msg) { setVeredicto("error", "!", "SIN RESULTADO", msg, ""); resetBarras(); resetExpo(); resetEntorno(); $("oefa-cerca").hidden = true; $("verificar").hidden = true; }
+  function mostrarError(msg) { setVeredicto("error", "!", "SIN RESULTADO", msg, ""); resetBarras(); resetExpo(); resetEntorno(); $("oefa-cerca").hidden = true; $("verificar").hidden = true; $("ubicacion").hidden = true; }
   function resetBarras() {
     document.querySelectorAll(".ind").forEach((e) => {
       e.querySelector(".val").textContent = "—"; e.querySelector(".barra i").style.width = "0"; e.querySelector(".ind-txt").textContent = "—";
@@ -235,6 +239,71 @@
           .bindTooltip("Edificación más cercana", { direction: "top" });
       }
     }
+  }
+
+  // ---- División política (departamentos, provincias y distritos) ----
+  // Líneas no interactivas (no bloquean el clic para analizar); los nombres aparecen según el zoom para no saturar.
+  const NIVELES = {
+    dep:  { nombre: "Departamentos", estilo: { color: "#ffffff", weight: 2.4, opacity: 0.95, fill: false }, lineasDesde: 6,  etqDesde: 6,  etqHasta: 9,  clase: "etq-dep" },
+    prov: { nombre: "Provincias",    estilo: { color: "#ffe08a", weight: 1.7, opacity: 0.9,  fill: false }, lineasDesde: 8,  etqDesde: 8,  etqHasta: 10, clase: "etq-prov" },
+    dist: { nombre: "Distritos",     estilo: { color: "#bfe6ff", weight: 1.1, opacity: 0.85, fill: false, dashArray: "4 3" }, lineasDesde: 10, etqDesde: 11, etqHasta: 99, clase: "etq-dist" },
+  };
+  const limites = {};          // nivel -> { grupo, lineas, etq, marcas }
+  let distritos = [];          // para ubicar un punto: [{ n, p, bbox, anillos }]
+  const refrescarLimites = () => {
+    const z = mapa.getZoom(), b = mapa.getBounds().pad(0.1);
+    Object.entries(limites).forEach(([k, L_]) => {
+      const N = NIVELES[k];
+      const verLineas = z >= N.lineasDesde, verEtq = z >= N.etqDesde && z <= N.etqHasta;
+      L_.grupo[verLineas ? "addLayer" : "removeLayer"](L_.lineas);
+      L_.etq.clearLayers();
+      if (verEtq) L_.marcas.forEach((m) => b.contains(m.getLatLng()) && L_.etq.addLayer(m));
+      L_.grupo[verEtq ? "addLayer" : "removeLayer"](L_.etq);
+    });
+  };
+  function cargarLimites() {
+    Object.entries(RUTA.lim).forEach(([k, url]) => {
+      fetch(url).then((r) => (r.ok ? r.json() : null)).then((gj) => {
+        if (!gj) return;
+        const N = NIVELES[k];
+        const lineas = L.geoJSON(gj, { style: () => N.estilo, interactive: false });
+        const marcas = gj.features.map((f) => L.marker([f.properties.y, f.properties.x], { interactive: false, keyboard: false,
+          icon: L.divIcon({ className: "", html: `<span class="etq-lim ${N.clase}">${esc(f.properties.n)}</span>`, iconSize: [0, 0] }) }));
+        const grupo = L.layerGroup().addTo(mapa);
+        limites[k] = { grupo, lineas, etq: L.layerGroup(), marcas };
+        ctrlCapas.addOverlay(grupo, "Límites: " + N.nombre.toLowerCase());
+        if (k === "dist") distritos = gj.features.map((f) => {
+          const polis = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates;
+          let w = 180, s_ = 90, e = -180, n_ = -90;
+          polis.forEach((po) => po[0].forEach(([x, y]) => { w = Math.min(w, x); e = Math.max(e, x); s_ = Math.min(s_, y); n_ = Math.max(n_, y); }));
+          return { n: f.properties.n, p: f.properties.p, bbox: [w, s_, e, n_], polis };
+        });
+        refrescarLimites();
+      }).catch(() => {});
+    });
+    mapa.on("zoomend moveend", refrescarLimites);
+    mapa.attributionControl.addAttribution("Límites vecinos: geoBoundaries (CC BY 4.0)");
+  }
+  const dentroAnillo = (x, y, anillo) => {
+    let dentro = false;
+    for (let i = 0, j = anillo.length - 1; i < anillo.length; j = i++) {
+      const [xi, yi] = anillo[i], [xj, yj] = anillo[j];
+      if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) dentro = !dentro;
+    }
+    return dentro;
+  };
+  /** Distrito y provincia del punto (aproximado: los límites están simplificados, ≈ ±65 m). */
+  function ubicar(lat, lon) {
+    for (const d of distritos) {
+      if (lon < d.bbox[0] || lon > d.bbox[2] || lat < d.bbox[1] || lat > d.bbox[3]) continue;
+      for (const po of d.polis) if (dentroAnillo(lon, lat, po[0]) && !po.slice(1).some((h) => dentroAnillo(lon, lat, h))) return { distrito: d.n, provincia: d.p };
+    }
+    return null;
+  }
+  function pintarUbicacion(u) {
+    const box = $("ubicacion");
+    box.hidden = !u;
+    if (u) box.innerHTML = `📍 Distrito <b>${esc(u.distrito)}</b> · Provincia <b>${esc(u.provincia)}</b> · Cajamarca <small>(aprox.)</small>`;
   }
 
   // ---- Botaderos registrados por OEFA ----
@@ -281,9 +350,10 @@
     box.hidden = false;
     box.innerHTML = `🔎 Verifica antes de ir a campo: ` +
       `<a href="https://www.google.com/maps/@?api=1&map_action=map&center=${ll}&zoom=19&basemap=satellite" target="_blank" rel="noopener">Google Maps (satélite)</a> · ` +
-      `<a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${ll}" target="_blank" rel="noopener">Street View</a>`;
+      `<a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${ll}" target="_blank" rel="noopener">Street View</a> · ` +
+      `<a href="https://earth.google.com/web/@${ll},3000a,6000d,35y,0h,0t,0r" target="_blank" rel="noopener" title="Abre Google Earth sobre el punto; acércate con la rueda del ratón">Google Earth</a>`;
   }
-  const COLS_CSV = ["fecha_consulta", "lat", "lon", "probabilidad", "clase", "NDVI", "NDBI", "BSI", "SAVI", "LST",
+  const COLS_CSV = ["fecha_consulta", "lat", "lon", "distrito", "provincia", "probabilidad", "clase", "NDVI", "NDBI", "BSI", "SAVI", "LST",
     "dist_vivienda_m", "dist_agua_m", "dist_via_m", "prioridad", "dist_botadero_oefa_m", "celda_m", "periodo_imagenes",
     "verificado_en_campo", "observaciones_campo"];   // las dos últimas se llenan a mano tras la visita
   function registrar(r) {
@@ -359,7 +429,7 @@
   async function analizar(lat, lon) {
     $("btn").disabled = true; $("btn").textContent = "Analizando…";
     setVeredicto("neutro", "…", "ANALIZANDO", "Leyendo índices espectrales de la zona", "");
-    resetExpo(); resetEntorno(); $("oefa-cerca").hidden = true; $("verificar").hidden = true;
+    resetExpo(); resetEntorno(); $("oefa-cerca").hidden = true; $("verificar").hidden = true; $("ubicacion").hidden = true;
     try {
       await listo;
       if (!modelo) return;
@@ -398,11 +468,14 @@
       if (meta.agua && meta.agua.ok) ent.agua = await leerLineas("agua", lat, lon);
       if (meta.vias && meta.vias.ok) ent.vias = await leerLineas("vias", lat, lon);
       pintarEntorno(ent);
+      const ub = ubicar(lat, lon);
+      pintarUbicacion(ub);
       const dOefa = avisoOefa(lat, lon, clase);
       pintarVerificar(lat, lon);
       const dd = (r) => (r && isFinite(r.dist) ? Math.round(r.dist) : "");
       registrar({
-        fecha_consulta: new Date().toISOString(), lat: lat.toFixed(6), lon: lon.toFixed(6), probabilidad: p.toFixed(3), clase,
+        fecha_consulta: new Date().toISOString(), lat: lat.toFixed(6), lon: lon.toFixed(6),
+        distrito: ub ? ub.distrito : "", provincia: ub ? ub.provincia : "", probabilidad: p.toFixed(3), clase,
         NDVI: v.NDVI.toFixed(3), NDBI: v.NDBI.toFixed(3), BSI: v.BSI.toFixed(3), SAVI: v.SAVI.toFixed(3), LST: v.LST.toFixed(1),
         dist_vivienda_m: dd(expo), dist_agua_m: dd(ent.agua), dist_via_m: dd(ent.vias),
         prioridad: expo ? Geo.prioridad(pNivel, Geo.nivelExposicion(expo.dist).nivel).txt : "",

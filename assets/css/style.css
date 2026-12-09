@@ -177,7 +177,8 @@ button:hover{filter:brightness(1.12)} button:active{transform:scale(.98)} button
 .bot .latido{transform-box:fill-box;transform-origin:center;animation:latido 1.6s ease-in-out infinite}
 .bot .brazo-der{transform-box:fill-box;transform-origin:50% 15%}
 .bot.hablando .brazo-der{animation:saludo .9s ease-in-out infinite}
-.bot[data-mood="alerta"] .silbato{transform-box:fill-box;transform-origin:center;animation:silba .35s ease-in-out 8}
+.bot .silbato{display:none}
+.bot[data-mood="alerta"] .silbato{display:inline;transform-box:fill-box;transform-origin:center;animation:silba .35s ease-in-out 8}
 .bot .nube{animation:soplo 3.2s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
 @keyframes flota{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
 @keyframes parpadeo{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
@@ -214,3 +215,10 @@ button:hover{filter:brightness(1.12)} button:active{transform:scale(.98)} button
 .btn-sec{margin-top:10px;width:100%;padding:9px 12px;border:1.5px solid var(--borde);border-radius:var(--r);background:transparent;color:var(--txt);font:inherit;font-size:.84rem;font-weight:600;cursor:pointer}
 .btn-sec:hover{background:var(--panel)}
 #fecha-datos:empty{display:none}
+
+/* v5: división política */
+.etq-lim{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;pointer-events:none;font-weight:700;letter-spacing:.02em;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000,0 1px 2px #000}
+.etq-dep{font-size:.95rem;text-transform:uppercase;letter-spacing:.08em;opacity:.95}
+.etq-prov{font-size:.82rem;color:#ffe9a8}
+.etq-dist{font-size:.72rem;font-weight:600;color:#d9f0ff}
+.ubicacion{margin-top:10px;font-size:.88rem;padding:8px 12px;border-radius:var(--r);background:var(--panel);border:1px solid var(--borde)}

@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Logo gotita-pin">
-<path d="M60 10C38 10 24 26 24 46C24 72 60 108 60 108C60 108 96 72 96 46C96 26 82 10 60 10Z" fill="#F4C9D6" stroke="#3E2723" stroke-width="4.5" stroke-linejoin="round"/>
-<circle cx="60" cy="46" r="20" fill="#F5F0E6" stroke="#3E2723" stroke-width="4"/>
-<path d="M60 58 L60 44" stroke="#3E2723" stroke-width="3.5" stroke-linecap="round"/>
-<path d="M60 45C60 37 51 35 47 38C48 44 54 47 60 45Z" fill="#8DB580" stroke="#3E2723" stroke-width="3" stroke-linejoin="round"/>
-<path d="M60 45C60 37 69 35 73 38C72 44 66 47 60 45Z" fill="#8DB580" stroke="#3E2723" stroke-width="3" stroke-linejoin="round"/>
-<path d="M100 14L102.5 21L109.5 23.5L102.5 26L100 33L97.5 26L90.5 23.5L97.5 21Z" fill="#E58AA6" stroke="#3E2723" stroke-width="2.5" stroke-linejoin="round"/>
-</svg>

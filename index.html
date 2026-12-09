@@ -75,6 +75,7 @@
           <div class="v-prob" id="v-prob"></div>
         </div>
       </div>
+      <div id="ubicacion" class="ubicacion" hidden></div>
       <div id="oefa-cerca" class="oefa-cerca" hidden></div>
       <div id="verificar" class="verificar" hidden></div>
       <button id="btn-csv" type="button" class="btn-sec" hidden></button>
@@ -128,6 +129,7 @@
         <li><b>Exposición a viviendas:</b> distancia al centroide de la edificación más cercana (Google Open Buildings V3, 2023, ≥ 70 % de confianza). Los umbrales de 20 / 100 / 200 m son un <u>criterio propuesto por el equipo</u>, no una norma. Para infraestructura formal de residuos, las guías del MINAM piden ≥ 1 km a poblaciones; estar a más de 200 m de una vivienda <u>no</u> implica cumplir esa distancia.</li>
         <li><b>Qué significa "riesgo bajo":</b> baja similitud con los botaderos con que aprendió el modelo, no ausencia de botadero. Con un recall de ≈0,48 se le escapan más de la mitad de los botaderos registrados.</li>
         <li><b>Vegetación:</b> el modelo usa solo 5 indicadores espectrales por celda (NDVI, NDBI, BSI, SAVI, LST), sin contexto del entorno. El NDVI actúa casi como interruptor: con vegetación densa (≈0,45 o más) el riesgo cae; con vegetación escasa o moderada sube. Por eso zonas con vegetación moderada pueden salir en riesgo medio o alto aunque no haya botadero.</li>
+        <li><b>División política:</b> distritos y provincias de Cajamarca a partir de los shapefiles del proyecto (simplificados para la web, ≈ ±65 m, por lo que el distrito indicado es aproximado cerca de los límites); departamentos vecinos de geoBoundaries (CC BY 4.0).</li>
         <li><b>Resolución:</b> cada celda promedia píxeles de 10 m en ≈<span class="celda-m">25</span> m. Una celda más grande diluye a los botaderos pequeños: en las pruebas del equipo, pasar de celdas de 110 m a 25 m casi duplicó el recall (≈0,24 → ≈0,48 en validación espacial).</li>
         <li><b>Interpretación:</b> el porcentaje es la probabilidad estimada por el modelo, no una confirmación en campo. Con una precisión de ≈0,71, cerca de 3 de cada 10 alertas altas pueden ser falsos positivos; debe verificarse con inspección o imagen de alta resolución.</li>
       </ul>
@@ -153,7 +155,7 @@
 </main>
 
 <footer class="pie">
-  Proyecto académico · Ingeniería de Residuos Sólidos · UNI · Botaderos registrados: OEFA · Imágenes base: Esri World Imagery · Índices: Copernicus Sentinel-2 y Landsat 8/9 (USGS) vía Google Earth Engine
+  Proyecto académico · Ingeniería de Residuos Sólidos · Fátima Olaya Herrera
 </footer>
 
 <!-- Soploncito, el asistente -->
@@ -187,8 +189,6 @@
 <g class="m-duda"><g class="ojos"><circle cx="51" cy="54" r="6" fill="var(--bot-ojo)"/><circle cx="69" cy="54" r="6" fill="var(--bot-ojo)"/><circle cx="52" cy="55" r="2.6" fill="var(--bot-pupila)"/><circle cx="70" cy="55" r="2.6" fill="var(--bot-pupila)"/></g><path d="M44 45 L56 43.5" stroke="var(--bot-ojo)" stroke-width="2.4" stroke-linecap="round"/><path d="M64 44 L76 46.5" stroke="var(--bot-ojo)" stroke-width="2.4" stroke-linecap="round"/><path d="M53 64 Q56.5 61 60 64 T67 64" fill="none" stroke="var(--bot-ojo)" stroke-width="2.4" stroke-linecap="round"/></g>
 <g class="m-alerta"><g class="ojos"><circle cx="51" cy="54" r="6.6" fill="var(--bot-ojo)"/><circle cx="69" cy="54" r="6.6" fill="var(--bot-ojo)"/><circle cx="52" cy="55" r="3.4" fill="var(--bot-pupila)"/><circle cx="70" cy="55" r="3.4" fill="var(--bot-pupila)"/></g><path d="M43 44 L55 42" stroke="var(--bot-ojo)" stroke-width="2.4" stroke-linecap="round"/><path d="M65 42 L77 44" stroke="var(--bot-ojo)" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="60" cy="64.5" rx="3" ry="3.6" fill="var(--bot-ojo)"/></g>
 <g class="latido" transform="translate(60 88) scale(.6) translate(-60 -82)"><path d="M60 92 C52 86 48 82 48 78 C48 74 51 72 54 72 C57 72 59 74 60 76 C61 74 63 72 66 72 C69 72 72 74 72 78 C72 82 68 86 60 92Z" fill="var(--bot-acento)" stroke="var(--bot-linea)" stroke-width="3.2" stroke-linejoin="round"/></g>
-<path d="M41 73 Q45 96 56 99" fill="none" stroke="var(--bot-linea)" stroke-width="2" stroke-linecap="round"/>
-<path d="M79 73 Q75 95 68 97" fill="none" stroke="var(--bot-linea)" stroke-width="2" stroke-linecap="round"/>
 <g class="silbato">
  <rect x="50" y="97" width="13" height="6.5" rx="3" fill="var(--bot-silbato)" stroke="var(--bot-linea)" stroke-width="2.2"/>
  <circle cx="66" cy="100" r="6.5" fill="var(--bot-silbato)" stroke="var(--bot-linea)" stroke-width="2.2"/>
