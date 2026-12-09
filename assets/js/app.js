@@ -74,6 +74,12 @@
       return `Latitud: <b>${f2(bbox.latMax)}</b> a <b>${f2(bbox.latMin)}</b><br>Longitud: <b>${f2(bbox.lonMax)}</b> a <b>${f2(bbox.lonMin)}</b>`;
     },
     bienvenida() {
+      if (document.documentElement.dataset.modo === "vecino") {
+        bot.abrir("¡Hola! Soy Soploncito",
+          "Toca el mapa en el lugar que te preocupa, o usa el botón <b>«Usar mi ubicación»</b>. Te diré si ese lugar se parece a un botadero. Recuerda que solo cubro el departamento de Cajamarca.",
+          [{ label: "Entendido", sec: true }]);
+        return;
+      }
       bot.abrir("¡Hola! Soy Soploncito",
         `Esta herramienta <b>solo analiza el departamento de Cajamarca</b>. Usa coordenadas en grados decimales (WGS84) dentro de este rango:<br><br>${bot.rango()}<br><br>
          Como Perú está al sur y al oeste, <b>ambos valores llevan signo negativo</b>. Ejemplo: <code>${EJEMPLO[0]}, ${EJEMPLO[1]}</code><br><br><i>Si algo no cuadra con tus coordenadas, soplaré el silbato.</i>`,
@@ -200,7 +206,7 @@
     $("expo-nivel").textContent = "Esperando análisis"; $("expo-det").textContent = "Distancia a la edificación más cercana.";
     $("prioridad").hidden = true;
   }
-  function mostrarError(msg) { setVeredicto("error", "!", "SIN RESULTADO", msg, ""); resetBarras(); resetExpo(); resetEntorno(); $("oefa-cerca").hidden = true; $("verificar").hidden = true; $("ubicacion").hidden = true; }
+  function mostrarError(msg) { ultimoRes = null; $("card-avisar").hidden = true; $("vec-casas").hidden = true; if (modoActual() === "vecino" && /Este píxel|dentro del rect/.test(msg)) msg = "No tenemos información de este punto. Prueba con otro lugar cercano dentro de Cajamarca."; setVeredicto("error", "!", "SIN RESULTADO", msg, ""); resetBarras(); resetExpo(); resetEntorno(); $("oefa-cerca").hidden = true; $("verificar").hidden = true; $("ubicacion").hidden = true; }
   function resetBarras() {
     document.querySelectorAll(".ind").forEach((e) => {
       e.querySelector(".val").textContent = "—"; e.querySelector(".barra i").style.width = "0"; e.querySelector(".ind-txt").textContent = "—";
@@ -426,10 +432,65 @@
     $("prioridad").hidden = false; $("prioridad").className = "prioridad " + pr.clase; $("prio-txt").textContent = pr.txt;
   }
 
+
+  // ---------------- Modo vecino / técnico ----------------
+  const TXT_VECINO = {
+    alto:  ["Se parece mucho a un botadero", "Esta zona se parece mucho a lugares donde ya se encontraron botaderos. No es una confirmación: si ves basura acumulada, puedes avisar."],
+    medio: ["Se parece en parte", "Esta zona se parece en parte a lugares con botaderos. Conviene mirarla con atención."],
+    bajo:  ["No se parece a un botadero", "Desde el satélite, esta zona no se parece a un botadero. Pero el satélite no lo ve todo: si ves basura acumulada, avísalo igual."],
+  };
+  const modoActual = () => (document.documentElement.dataset.modo === "vecino" ? "vecino" : "tecnico");
+  let ultimoRes = null;   // { clase, tec: [titulo, texto, prob] }
+  function textoModo() {
+    if (!ultimoRes) return;
+    const vt = $("veredicto");
+    const [t, x, pr] = modoActual() === "vecino" ? [...TXT_VECINO[ultimoRes.clase], ""] : ultimoRes.tec;
+    vt.querySelector(".v-titulo").textContent = t; vt.querySelector(".v-texto").textContent = x; $("v-prob").innerHTML = pr;
+  }
+  function aplicarModo(m, guardar) {
+    if (m !== "vecino" && m !== "tecnico") m = "tecnico";
+    document.documentElement.dataset.modo = m;
+    if (m === "tecnico") document.documentElement.classList.remove("ver-det");
+    $("modo-txt").textContent = m === "vecino" ? "Vecino" : "Técnico";
+    if (guardar) { try { localStorage.setItem("modo", m); } catch (e) {} }
+    $("modo-modal").hidden = true;
+    textoModo();
+  }
+  const modoGuardado = document.documentElement.dataset.modo;
+  if (modoGuardado) aplicarModo(modoGuardado, false);
+  else { $("modo-txt").textContent = "—"; $("modo-modal").hidden = false; }
+  document.querySelectorAll(".mm-op").forEach((b) => b.addEventListener("click", () => aplicarModo(b.dataset.modo, true)));
+  $("modo-sw").addEventListener("click", () => aplicarModo(modoActual() === "vecino" ? "tecnico" : "vecino", true));
+  $("btn-detalle").addEventListener("click", () => {
+    const on = document.documentElement.classList.toggle("ver-det");
+    $("btn-detalle").textContent = on ? "🔬 Ocultar el detalle técnico" : "🔬 Ver el detalle técnico";
+  });
+  $("btn-ubic").addEventListener("click", () => {
+    if (!navigator.geolocation) { mostrarError("Tu navegador no permite usar la ubicación. Toca el mapa en el lugar que quieres revisar."); return; }
+    $("btn-ubic").disabled = true; $("btn-ubic").textContent = "Buscando tu ubicación…";
+    navigator.geolocation.getCurrentPosition(async (pos) => {
+      $("btn-ubic").disabled = false; $("btn-ubic").textContent = "📍 Usar mi ubicación";
+      const lat = pos.coords.latitude, lon = pos.coords.longitude;
+      $("lat").value = lat.toFixed(5); $("lon").value = lon.toFixed(5);
+      await listo;
+      const v = Geo.validar(lat, lon, bbox);
+      if (!v.ok) { mostrarError("Tu ubicación está fuera de Cajamarca, que es la zona que cubre esta herramienta. Toca el mapa para revisar otro lugar."); return; }
+      analizar(lat, lon);
+    }, () => {
+      $("btn-ubic").disabled = false; $("btn-ubic").textContent = "📍 Usar mi ubicación";
+      mostrarError("No pudimos obtener tu ubicación (revisa el permiso del navegador). Toca el mapa en el lugar que quieres revisar.");
+    }, { enableHighAccuracy: true, timeout: 15000 });
+  });
+  $("btn-copiar").addEventListener("click", async () => {
+    const txt = `${$("lat").value}, ${$("lon").value}`;
+    try { await navigator.clipboard.writeText(txt); $("av-copiado").textContent = "Copiado: " + txt + ". Pégalo cuando te pidan la ubicación."; }
+    catch (e) { $("av-copiado").textContent = "Copia estas coordenadas: " + txt; }
+  });
+
   async function analizar(lat, lon) {
     $("btn").disabled = true; $("btn").textContent = "Analizando…";
     setVeredicto("neutro", "…", "ANALIZANDO", "Leyendo índices espectrales de la zona", "");
-    resetExpo(); resetEntorno(); $("oefa-cerca").hidden = true; $("verificar").hidden = true; $("ubicacion").hidden = true;
+    resetExpo(); resetEntorno(); $("oefa-cerca").hidden = true; $("verificar").hidden = true; $("ubicacion").hidden = true; $("vec-casas").hidden = true; ultimoRes = null;
     try {
       await listo;
       if (!modelo) return;
@@ -453,6 +514,8 @@
       if (p >= UMBRAL_ALTO) { clase = "alto"; pNivel = 2; setVeredicto("alto", "!", "ALTO RIESGO:", "Probable botadero informal detectado", prob); }
       else if (p >= UMBRAL_MEDIO) { clase = "medio"; pNivel = 1; setVeredicto("medio", "!", "RIESGO MODERADO:", "Zona con señales parciales; conviene verificar", prob); }
       else { clase = "bajo"; pNivel = 0; setVeredicto("bajo", "✓", "BAJO RIESGO:", "Baja similitud con botaderos conocidos", prob); }
+      ultimoRes = { clase, tec: [$("veredicto").querySelector(".v-titulo").textContent, $("veredicto").querySelector(".v-texto").textContent, prob] };
+      textoModo();
       bot.mood({ alto: "alerta", medio: "duda", bajo: "feliz" }[clase]);
 
       pintarBarras(v);
@@ -468,6 +531,8 @@
       if (meta.agua && meta.agua.ok) ent.agua = await leerLineas("agua", lat, lon);
       if (meta.vias && meta.vias.ok) ent.vias = await leerLineas("vias", lat, lon);
       pintarEntorno(ent);
+      if (expo && isFinite(expo.dist)) { $("vec-casas").textContent = expo.dist <= 200 ? `Hay casas a unos ${Math.round(expo.dist)} metros.` : "No se ven casas cerca (a más de 200 m)."; $("vec-casas").hidden = false; }
+      $("card-avisar").hidden = false; $("av-copiado").textContent = "";
       const ub = ubicar(lat, lon);
       pintarUbicacion(ub);
       const dOefa = avisoOefa(lat, lon, clase);
