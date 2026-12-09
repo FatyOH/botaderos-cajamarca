@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>IA para la detección de riesgo de botaderos informales · Cajamarca</title>
   <meta name="description" content="Modelamiento espacial del riesgo de botaderos informales en Cajamarca con Sentinel-2, Landsat y Random Forest.">
+  <script>(function(){try{var m=new URLSearchParams(location.search).get('modo')||localStorage.getItem('modo');if(m==='vecino'||m==='tecnico')document.documentElement.dataset.modo=m}catch(e){}})()</script>
   <script>(function(){try{var q=new URLSearchParams(location.search).get("tema")||localStorage.getItem("tema");document.documentElement.dataset.tema=["petal","piscina","noche"].indexOf(q)>-1?q:"petal"}catch(e){document.documentElement.dataset.tema="petal"}})()</script>
   <link rel="icon" href="assets/img/logo.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -33,6 +34,7 @@
   </div>
   <h1>IA para la Detección y Modelamiento Espacial de <span class="g">Riesgo</span><br>
       de <span class="g">Botaderos Informales</span> en el departamento de Cajamarca</h1>
+  <button type="button" id="modo-sw" class="modo-sw" title="Cambiar entre modo vecino y técnico">👤 Modo: <b id="modo-txt">—</b></button>
   <div class="temas" role="group" aria-label="Tema de color">
     <button type="button" class="tema" data-tema="petal" title="Petal (rosa y café)" aria-label="Tema Petal" style="--a:#F4C9D6;--b:#3E2723"></button>
     <button type="button" class="tema" data-tema="piscina" title="Piscina (verde y azul)" aria-label="Tema Piscina" style="--a:#B4BD62;--b:#0D3243"></button>
@@ -50,9 +52,11 @@
   <aside class="panel-izq">
 
     <section class="card">
-      <h2>📍 Ingreso de Coordenadas</h2>
+      <h2><span class="solo-tec">📍 Ingreso de Coordenadas</span><span class="solo-vec">📍 ¿Qué lugar quieres revisar?</span></h2>
       <form id="form" autocomplete="off">
-        <div class="fila">
+        <button id="btn-ubic" type="button" class="btn-ubic solo-vec">📍 Usar mi ubicación</button>
+        <p class="ayuda solo-vec">O toca el mapa en el lugar que te preocupa.</p>
+        <div class="fila solo-tec">
           <label>Latitud (Y)
             <input id="lat" inputmode="decimal" placeholder="-7.1517" value="-7.1517">
           </label>
@@ -60,13 +64,13 @@
             <input id="lon" inputmode="decimal" placeholder="-78.5128" value="-78.5128">
           </label>
         </div>
-        <button id="btn" type="submit">🔍 Analizar Zona</button>
-        <p class="ayuda">Formato decimal (WGS84). También puedes hacer clic en el mapa.</p>
+        <button id="btn" type="submit" class="solo-tec">🔍 Analizar Zona</button>
+        <p class="ayuda solo-tec">Formato decimal (WGS84). También puedes hacer clic en el mapa.</p>
       </form>
     </section>
 
     <section class="card" id="card-resultado">
-      <h2>⚠️ Resultado de Predicción</h2>
+      <h2><span class="solo-tec">⚠️ Resultado de Predicción</span><span class="solo-vec">⚠️ Resultado</span></h2>
       <div id="veredicto" class="veredicto neutro">
         <div class="icono">?</div>
         <div>
@@ -75,14 +79,28 @@
           <div class="v-prob" id="v-prob"></div>
         </div>
       </div>
+      <p id="vec-casas" class="vec-casas solo-vec" hidden></p>
       <div id="ubicacion" class="ubicacion" hidden></div>
-      <div id="oefa-cerca" class="oefa-cerca" hidden></div>
+      <div id="oefa-cerca" class="oefa-cerca solo-tec" hidden></div>
       <div id="verificar" class="verificar" hidden></div>
-      <button id="btn-csv" type="button" class="btn-sec" hidden></button>
+      <button id="btn-csv" type="button" class="btn-sec solo-tec" hidden></button>
+      <button id="btn-detalle" type="button" class="btn-sec solo-vec">🔬 Ver el detalle técnico</button>
       <p id="fecha-datos" class="nota"></p>
     </section>
 
-    <section class="card" id="card-expo" hidden>
+
+    <section class="card" id="card-avisar" hidden>
+      <h2>📣 <span class="solo-vec">¿Quieres avisar?</span><span class="solo-tec">Reportar el sitio</span></h2>
+      <p class="solo-vec av-txt">Si en este lugar ves basura acumulada, puedes avisar. En el sistema de denuncias de OEFA eliges si tu denuncia es <b>anónima</b> (no das tus datos) o <b>con tus datos</b> (recibes notificaciones). También puedes avisar a tu municipalidad.</p>
+      <ol class="solo-vec av-pasos"><li>Entra al sistema y elige si será anónima o con tus datos.</li><li>Ubica el lugar en el mapa.</li><li>Cuenta qué ocurre y desde cuándo; si tienes fotos o videos, adjúntalos.</li><li>Guarda el código: con él puedes ver el estado de tu denuncia.</li></ol>
+      <p class="solo-tec av-txt">Si el sitio se verifica en campo, puede presentarse en el Servicio Nacional de Denuncias Ambientales (OEFA), con denuncia anónima o sin reserva de identidad. Según OEFA, su competencia cubre minería, energía, pesca y acuicultura, industria, agricultura e infraestructura de residuos sólidos, entre otros; si el botadero es de gestión municipal, coordina también con la municipalidad distrital (confirmar quién es competente en cada caso). El CSV de esta consulta lleva coordenadas, distrito y datos del análisis.</p>
+      <a class="btn-sec av-link" href="https://sistemas.oefa.gob.pe/sifa/frontend/mf-registro-denuncias/#/bienvenida" target="_blank" rel="noopener">Ir al sistema de denuncias de OEFA ↗</a>
+      <a class="btn-sec av-link" href="tel:080010058">📞 Línea gratuita OEFA: 0800 100 58</a>
+      <button id="btn-copiar" type="button" class="btn-sec">📋 Copiar coordenadas del punto</button>
+      <p class="nota" id="av-copiado"></p>
+    </section>
+
+    <section class="card solo-tec" id="card-expo" hidden>
       <h2>🏘️ Exposición a viviendas</h2>
       <div id="expo" class="expo neutro">
         <div class="expo-dist" id="expo-dist">—</div>
@@ -96,14 +114,14 @@
       <div id="prioridad" class="prioridad" hidden>Prioridad de atención: <b id="prio-txt">—</b></div>
     </section>
 
-    <section class="card" id="card-entorno" hidden>
+    <section class="card solo-tec" id="card-entorno" hidden>
       <h2>🌊 Entorno cercano <small>informativo</small></h2>
       <div class="ent" id="ent-agua"><span class="ent-i">💧</span><div><div class="ent-t">Recurso hídrico superficial</div><div class="ent-v" id="ent-agua-v">—</div></div></div>
       <div class="ent" id="ent-vias"><span class="ent-i">🛣️</span><div><div class="ent-t">Vía de acceso</div><div class="ent-v" id="ent-vias-v">—</div></div></div>
       <p class="nota-ent">Referencial: no entra al cálculo del riesgo. Depende de lo completa que esté la cartografía (ríos y quebradas pequeñas o caminos rurales pueden faltar). Se busca hasta 500 m.</p>
     </section>
 
-    <section class="card">
+    <section class="card solo-tec">
       <h2>📊 Indicadores Espectrales <small>Sentinel-2 · Landsat 8/9</small></h2>
       <div id="indicadores">
         <div class="ind" data-k="NDVI"><div class="ind-h"><span><b>NDVI</b> <em>Índice de vegetación</em></span><span class="val">—</span></div><div class="barra"><i></i></div><div class="ind-txt">—</div></div>
@@ -115,7 +133,7 @@
       <p id="nota-datos" class="nota"></p>
     </section>
 
-    <details class="card guia">
+    <details class="card guia solo-tec">
       <summary>📖 ¿Qué significa cada índice?</summary>
       <div id="guia"></div>
     </details>
@@ -199,6 +217,15 @@
   </button>
 </div>
 
+
+<div id="modo-modal" class="modo-modal" role="dialog" aria-modal="true" aria-labelledby="mm-t" hidden>
+  <div class="mm-caja">
+    <h2 id="mm-t">¡Hola! Soy Soploncito 👋</h2>
+    <p>Cuéntame para quién es esta consulta y te muestro la información de la mejor forma. Puedes cambiarlo cuando quieras.</p>
+    <button type="button" class="mm-op" data-modo="vecino"><b>🏘️ Soy vecino o vecina</b><span>Quiero saber si un lugar se parece a un botadero. Sin términos técnicos.</span></button>
+    <button type="button" class="mm-op" data-modo="tecnico"><b>🛠️ Soy técnico o especialista</b><span>Quiero probabilidades, indicadores espectrales y datos para priorizar visitas.</span></button>
+  </div>
+</div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="assets/js/geo.js"></script>
 <script src="assets/js/app.js"></script>
